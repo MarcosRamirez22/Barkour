@@ -5,6 +5,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 
 public sealed class BarkourMainMenu : MonoBehaviour, ICancelHandler
 {
@@ -26,6 +27,34 @@ public sealed class BarkourMainMenu : MonoBehaviour, ICancelHandler
     private TMP_InputField seedInput;
     private TMP_Text seedError;
 
+
+    [SerializeField] private Sprite[] tutorialSprites = System.Array.Empty<Sprite>();
+
+    [SerializeField] private Button howToPlayButton;
+    private Button tutorialBack, tutorialClose, tutorialNext;
+    private GameObject howToPlayPanel;
+    private RectTransform tutorialCard;
+    private Image tutorialArt;
+    private TMP_Text tutorialTitle, tutorialTip, tutorialKeyboard, tutorialController, tutorialPage;
+    private int tutorialIndex;
+
+    private const string MoveKeys = "A / D or Left / Right";
+    private const string MovePad = "Left stick or D-pad left / right";
+    private const string JumpKeys = "Space, W, or Up";
+    private const string JumpPad = "A / Cross, or stick / D-pad up";
+    private const string CrouchKeys = "S, Down, or Left Shift";
+    private const string CrouchPad = "B / Circle, or stick / D-pad down";
+
+    private static readonly (string Title, string Tip, string Keyboard, string Controller)[] TutorialSlides =
+    {
+        ("Move", "Hold a direction to build speed. Release to slow down.", MoveKeys, MovePad),
+        ("Jump", "Tap for a short hop or hold for a higher jump.", JumpKeys, JumpPad),
+        ("Crouch & Crawl", "Hold crouch at low speed, then move to crawl through low gaps.", CrouchKeys, CrouchPad),
+        ("Slide", "Build up speed on the ground, then press crouch to slide under obstacles.", CrouchKeys, CrouchPad),
+        ("Wall Slide & Wall Jump", "While falling, hold toward a wall to slide. Press jump to push off.", JumpKeys, JumpPad),
+        ("Keep Up With the Camera", "The camera speeds up as you go. Catch up before the recovery timer runs out.", MoveKeys, MovePad)
+    };
+
     private void Start()
     {
         Time.timeScale = 1f;
@@ -43,9 +72,8 @@ public sealed class BarkourMainMenu : MonoBehaviour, ICancelHandler
         if (Application.platform == RuntimePlatform.WebGLPlayer)
         {
             quitButton.gameObject.SetActive(false);
-            Link(playButton, settingsButton, settingsButton);
-            Link(settingsButton, playButton, playButton);
         }
+        BuildHowToPlay();
         BuildCustomizeRun();
         EventSystem.current.SetSelectedGameObject(playButton.gameObject);
     }
@@ -68,21 +96,167 @@ public sealed class BarkourMainMenu : MonoBehaviour, ICancelHandler
         // Viewport anchoring preserves bottom-left placement when the aspect ratio changes.
         Vector3 p = menuCamera.ViewportToWorldPoint(new Vector3(.18f, 0, 10));
         kali.position = new Vector3(p.x, kaliY, 0);
+        if (howToPlayPanel.activeSelf) FitTutorialCard();
         if (EventSystem.current.currentSelectedGameObject == null)
-            EventSystem.current.SetSelectedGameObject(customizePanel.activeSelf ? seedInput.gameObject :
+            EventSystem.current.SetSelectedGameObject(howToPlayPanel.activeSelf ? tutorialNext.gameObject :
+                customizePanel.activeSelf ? seedInput.gameObject :
                 settingsPanel.activeSelf ? masterSlider.gameObject : playButton.gameObject);
         if ((Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) ||
             (Gamepad.current != null && Gamepad.current.buttonEast.wasPressedThisFrame))
         {
-            if (customizePanel.activeSelf) CloseCustomizeRun();
+            if (howToPlayPanel.activeSelf) CloseHowToPlay();
+            else if (customizePanel.activeSelf) CloseCustomizeRun();
             else if (settingsPanel.activeSelf) CloseSettings();
         }
     }
     public void OnCancel(BaseEventData e)
     {
         if (starting) return;
-        if (customizePanel.activeSelf) CloseCustomizeRun();
+        if (howToPlayPanel.activeSelf) CloseHowToPlay();
+        else if (customizePanel.activeSelf) CloseCustomizeRun();
         else if (settingsPanel.activeSelf) CloseSettings();
+    }
+
+
+    private void BuildHowToPlay()
+    {
+        var buttons = quitButton.transform.parent;
+        if (howToPlayButton == null)
+        {
+            howToPlayButton = CopyButton(quitButton, buttons, "HowToPlayButton", "How to Play");
+            howToPlayButton.transform.SetSiblingIndex(quitButton.transform.GetSiblingIndex());
+        }
+        howToPlayButton.gameObject.SetActive(true);
+        howToPlayButton.onClick.AddListener(OpenHowToPlay);
+
+        bool showQuit = quitButton.gameObject.activeSelf;
+        if (showQuit)
+        {
+            buttons.GetComponent<VerticalLayoutGroup>().spacing = 14;
+            foreach (Button button in new[] { playButton, settingsButton, howToPlayButton, quitButton })
+                button.GetComponent<LayoutElement>().preferredHeight = 60;
+        }
+        Link(playButton, showQuit ? quitButton : howToPlayButton, settingsButton);
+        Link(settingsButton, playButton, howToPlayButton);
+        Link(howToPlayButton, settingsButton, showQuit ? quitButton : playButton);
+        Link(quitButton, howToPlayButton, playButton);
+
+        howToPlayPanel = new GameObject("HowToPlayPanel", typeof(RectTransform), typeof(Image));
+        var panel = (RectTransform)howToPlayPanel.transform;
+        panel.SetParent(mainPanel.transform.parent, false);
+        panel.SetSiblingIndex(fade.transform.GetSiblingIndex());
+        panel.anchorMin = Vector2.zero;
+        panel.anchorMax = Vector2.one;
+        panel.sizeDelta = Vector2.zero;
+        panel.anchoredPosition = Vector2.zero;
+        howToPlayPanel.GetComponent<Image>().color = new Color(.10f, .14f, .12f, .70f);
+
+        tutorialCard = TutorialImage(panel, "TutorialCard", Vector2.zero, new Vector2(880, 620),
+            new Color(.19f, .25f, .22f)).rectTransform;
+        TMP_Text template = playButton.GetComponentInChildren<TMP_Text>();
+        MakeLabel(template, tutorialCard, "HOW TO PLAY", new Vector2(0, 267), new Vector2(800, 40), 28);
+        tutorialTitle = MakeLabel(template, tutorialCard, "", new Vector2(0, 209), new Vector2(800, 60), 46);
+        TutorialImage(tutorialCard, "IllustrationBacking", new Vector2(0, 83), new Vector2(788, 174),
+            new Color(.26f, .34f, .28f));
+        tutorialArt = TutorialImage(tutorialCard, "KaliStill", new Vector2(0, 83), new Vector2(280, 156), Color.white);
+        tutorialArt.preserveAspect = true;
+        tutorialTip = MakeLabel(template, tutorialCard, "", new Vector2(0, -43), new Vector2(780, 68), 28);
+
+        MakeLabel(template, tutorialCard, "KEYBOARD", new Vector2(-202, -109), new Vector2(378, 30), 22);
+        MakeLabel(template, tutorialCard, "CONTROLLER", new Vector2(202, -109), new Vector2(378, 30), 22);
+        tutorialKeyboard = MakeLabel(template, tutorialCard, "", new Vector2(-202, -156), new Vector2(378, 60), 25);
+        tutorialController = MakeLabel(template, tutorialCard, "", new Vector2(202, -156), new Vector2(378, 60), 25);
+        tutorialPage = MakeLabel(template, tutorialCard, "", new Vector2(0, -203), new Vector2(200, 32), 22);
+
+        tutorialBack = TutorialButton("Back", -264);
+        tutorialClose = TutorialButton("Close", 0);
+        tutorialNext = TutorialButton("Next", 264);
+        tutorialBack.onClick.AddListener(() => ShowTutorialSlide(tutorialIndex - 1, tutorialBack));
+        tutorialClose.onClick.AddListener(CloseHowToPlay);
+        tutorialNext.onClick.AddListener(() =>
+        {
+            if (tutorialIndex == TutorialSlides.Length - 1)
+                CloseHowToPlay();
+            else
+                ShowTutorialSlide(tutorialIndex + 1, tutorialNext);
+        });
+        howToPlayPanel.SetActive(false);
+    }
+
+    private static Image TutorialImage(RectTransform parent, string name, Vector2 position, Vector2 size, Color color)
+    {
+        var image = new GameObject(name, typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+        image.rectTransform.SetParent(parent, false);
+        image.rectTransform.anchorMin = image.rectTransform.anchorMax = new Vector2(.5f, .5f);
+        image.rectTransform.anchoredPosition = position;
+        image.rectTransform.sizeDelta = size;
+        image.color = color;
+        image.raycastTarget = false;
+        return image;
+    }
+
+    private Button TutorialButton(string label, float x)
+    {
+        var button = CopyButton(backButton, tutorialCard, label + "Button", label);
+        var rect = (RectTransform)button.transform;
+        rect.anchorMin = rect.anchorMax = new Vector2(.5f, .5f);
+        rect.anchoredPosition = new Vector2(x, -258);
+        rect.sizeDelta = new Vector2(210, 62);
+        return button;
+    }
+
+    private void OpenHowToPlay()
+    {
+        if (starting) return;
+        mainPanel.gameObject.SetActive(false);
+        howToPlayPanel.SetActive(true);
+        FitTutorialCard();
+        ShowTutorialSlide(0, tutorialNext);
+    }
+
+    private void FitTutorialCard()
+    {
+        Vector2 available = ((RectTransform)howToPlayPanel.transform).rect.size * .90f;
+        float scale = Mathf.Min(1f, Mathf.Min(available.x / tutorialCard.rect.width,
+            available.y / tutorialCard.rect.height));
+        tutorialCard.localScale = new Vector3(scale, scale, 1f);
+    }
+
+    private void ShowTutorialSlide(int index, Button focus)
+    {
+        tutorialIndex = Mathf.Clamp(index, 0, TutorialSlides.Length - 1);
+        var slide = TutorialSlides[tutorialIndex];
+        tutorialTitle.text = slide.Title;
+        tutorialTip.text = slide.Tip;
+        tutorialKeyboard.text = slide.Keyboard;
+        tutorialController.text = slide.Controller;
+        tutorialPage.text = $"{tutorialIndex + 1} / {TutorialSlides.Length}";
+        tutorialArt.sprite = tutorialIndex < tutorialSprites.Length ? tutorialSprites[tutorialIndex] : null;
+        tutorialArt.enabled = tutorialArt.sprite != null;
+        tutorialBack.interactable = tutorialIndex > 0;
+        tutorialNext.GetComponentInChildren<TMP_Text>().text =
+            tutorialIndex == TutorialSlides.Length - 1 ? "Done" : "Next";
+        LinkTutorialButton(tutorialBack, null, tutorialClose);
+        LinkTutorialButton(tutorialClose, tutorialBack.interactable ? tutorialBack : null, tutorialNext);
+        LinkTutorialButton(tutorialNext, tutorialClose, null);
+        EventSystem.current.SetSelectedGameObject((focus.interactable ? focus : tutorialClose).gameObject);
+    }
+
+    private static void LinkTutorialButton(Button button, Button left, Button right)
+    {
+        button.navigation = new Navigation
+        {
+            mode = Navigation.Mode.Explicit,
+            selectOnLeft = left,
+            selectOnRight = right
+        };
+    }
+
+    private void CloseHowToPlay()
+    {
+        howToPlayPanel.SetActive(false);
+        mainPanel.gameObject.SetActive(true);
+        EventSystem.current.SetSelectedGameObject(howToPlayButton.gameObject);
     }
 
     private void BuildCustomizeRun()
