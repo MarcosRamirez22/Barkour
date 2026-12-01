@@ -1,3 +1,4 @@
+using System.Collections;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -7,6 +8,7 @@ using UnityEngine.SceneManagement;
 [DefaultExecutionOrder(-100)]
 public sealed class BarkourPauseMenu : MonoBehaviour
 {
+    [SerializeField] private MenuAudioSettings gameplayMusic;
     [SerializeField] private GameObject overlay, actions, settings;
     [SerializeField] private UnityEngine.UI.Button resume, restart, openSettings, mainMenu, back;
     [SerializeField] private UnityEngine.UI.Slider master, music, sfx;
@@ -107,7 +109,23 @@ public sealed class BarkourPauseMenu : MonoBehaviour
         resume.interactable = restart.interactable = openSettings.interactable = mainMenu.interactable = false;
         Select(null);
         // The spawner retains a custom seed and rolls a new seed in random mode.
-        SceneManager.LoadSceneAsync(scene);
+        if (scene == "MainMenu" && gameplayMusic)
+            StartCoroutine(FadeMusicAndLoadMenu(scene));
+        else
+            SceneManager.LoadSceneAsync(scene);
+    }
+
+    private IEnumerator FadeMusicAndLoadMenu(string scene)
+    {
+        const float duration = 0.5f;
+        float initialGain = gameplayMusic.FadeGain;
+        for (float elapsed = 0f; elapsed < duration; elapsed += Time.unscaledDeltaTime)
+        {
+            gameplayMusic.SetFadeGain(Mathf.SmoothStep(initialGain, 0f, elapsed / duration));
+            yield return null;
+        }
+        gameplayMusic.SetFadeGain(0f);
+        yield return SceneManager.LoadSceneAsync(scene);
     }
 
     private static void Select(GameObject item)

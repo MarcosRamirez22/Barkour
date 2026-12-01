@@ -4,6 +4,8 @@ public class FailureSystem : MonoBehaviour
 {
     [Header("References")]
     [SerializeField] private PlayerMovement playerMovement;
+    [SerializeField] private AudioSource barkSource;
+    [SerializeField] private AudioClip barkSound;
 
     [Header("Recovery")]
     [SerializeField] private float recoveryTime = 3f;
@@ -23,7 +25,7 @@ public class FailureSystem : MonoBehaviour
     private void Update()
     {
         if (RunManager.Instance == null ||
-            !RunManager.Instance.IsRunning)
+            !RunManager.Instance.IsRunning || Time.deltaTime <= 0f)
         {
             return;
         }
@@ -46,6 +48,7 @@ public class FailureSystem : MonoBehaviour
             recoveryTimer = recoveryTime;
         }
 
+        float previousTimer = recoveryTimer;
         recoveryTimer -= Time.deltaTime;
 
         if (recoveryTimer <= 0f)
@@ -53,7 +56,15 @@ public class FailureSystem : MonoBehaviour
             recoveryTimer = 0f;
             isRecovering = false;
             RunManager.Instance.FailRun();
+            return;
         }
+
+        float oneThird = recoveryTime / 3f;
+        float twoThirds = 2f * oneThird;
+        bool crossedCue = (previousTimer > twoThirds && recoveryTimer <= twoThirds) ||
+                          (previousTimer > oneThird && recoveryTimer <= oneThird);
+        if (crossedCue && barkSource && barkSound)
+            barkSource.PlayOneShot(barkSound);
     }
 
     private void ResetRecovery()

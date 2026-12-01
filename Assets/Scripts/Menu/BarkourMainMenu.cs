@@ -20,6 +20,9 @@ public sealed class BarkourMainMenu : MonoBehaviour, ICancelHandler
     public Camera menuCamera;
     public MenuParallax[] layers;
     public string gameScene = "Game";
+    [SerializeField] private AudioSource barkSource;
+    [SerializeField] private MenuAudioSettings menuMusic;
+    [SerializeField] private AudioClip barkSound;
     private bool starting;
     private float kaliY;
     private UnityEngine.UI.Button customizeButton;
@@ -408,6 +411,8 @@ public sealed class BarkourMainMenu : MonoBehaviour, ICancelHandler
         { status.text = "Game scene is missing from Build Settings."; return; }
         LevelChunkSpawner.SetMenuSeed(LevelChunkSpawner.MenuSeed);
         starting = true;
+        if (barkSource && barkSound)
+            barkSource.PlayOneShot(barkSound);
         mainPanel.interactable = false; mainPanel.blocksRaycasts = false;
         EventSystem.current.SetSelectedGameObject(null);
         MenuAudioSettings.Save(); StartCoroutine(StartRun());
@@ -419,6 +424,7 @@ public sealed class BarkourMainMenu : MonoBehaviour, ICancelHandler
         for (float t = 0; t < 1.2f; t += Time.unscaledDeltaTime)
         {
             float u = Mathf.Clamp01(t / 1.2f);
+            if (menuMusic) menuMusic.SetFadeGain(Mathf.SmoothStep(1f, 0f, u));
             foreach (var layer in layers) layer.SpeedMultiplier = Mathf.Lerp(1f, 3f, u);
             kaliAnimator.speed = Mathf.Lerp(1f, 2.2f, u);
             kali.position = Vector3.Lerp(origin, new Vector3(endX, origin.y, 0), u * u);
@@ -426,6 +432,7 @@ public sealed class BarkourMainMenu : MonoBehaviour, ICancelHandler
             fade.alpha = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.65f, 1f, u));
             yield return null;
         }
+        if (menuMusic) menuMusic.SetFadeGain(0f);
         fade.alpha = 1; fade.blocksRaycasts = true;
         RunManager.QueueMenuEntrance(gameScene);
         yield return SceneManager.LoadSceneAsync(gameScene, LoadSceneMode.Single);
