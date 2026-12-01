@@ -13,6 +13,7 @@ public class GameOverUI : MonoBehaviour
     [SerializeField] private TMP_Text distanceLabel, bestLabel, seedLabel, statusLabel;
     [SerializeField] private UnityEngine.UI.Button retryButton, menuButton, quitButton;
     [SerializeField] private CanvasGroup fadeOverlay;
+    [SerializeField] private MenuAudioSettings gameplayMusic;
     private bool shown, leaving;
     private float previousTimeScale = 1f;
 
@@ -77,8 +78,15 @@ public class GameOverUI : MonoBehaviour
     }
     private IEnumerator FadeAndLoad(string scene)
     {
+        bool fadeMusic = scene == "MainMenu" && gameplayMusic;
+        float initialGain = fadeMusic ? gameplayMusic.FadeGain : 0f;
         for (float t = 0; t < .35f; t += Time.unscaledDeltaTime)
-        { fadeOverlay.alpha = Mathf.SmoothStep(0f, 1f, t / .35f); yield return null; }
+        {
+            fadeOverlay.alpha = Mathf.SmoothStep(0f, 1f, t / .35f);
+            if (fadeMusic) gameplayMusic.SetFadeGain(initialGain * (1f - fadeOverlay.alpha));
+            yield return null;
+        }
+        if (fadeMusic) gameplayMusic.SetFadeGain(0f);
         fadeOverlay.alpha = 1f;
         // Keep the old scene frozen until activation. Awake in the new scene runs at normal time.
         var load = SceneManager.LoadSceneAsync(scene);

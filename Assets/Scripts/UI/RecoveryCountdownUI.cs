@@ -18,9 +18,14 @@ public class RecoveryCountdownUI : MonoBehaviour
 
     private void LateUpdate()
     {
+        bool isRecovering = failureSystem.IsRecovering;
+        countdownText.enabled = isRecovering;
+        if (isRecovering)
+            countdownText.text = "RECOVER  " + failureSystem.RecoveryTimer.ToString("F2") + "s";
+
         if (indicator == null) return;
         var player = failureSystem.RecoveringPlayer;
-        bool show = failureSystem.IsRecovering && player.GameplayCamera != null &&
+        bool show = isRecovering && player.GameplayCamera != null &&
             player.DistanceBehindCamera > 0f;
         indicator.gameObject.SetActive(show);
         if (show) indicator.Refresh();
@@ -31,16 +36,4 @@ public class RecoveryCountdownUI : MonoBehaviour
         countdownText.enabled = false;
     }
 
-    private void Update()
-    {
-        if (!failureSystem.IsRecovering)
-        {
-            countdownText.enabled = false;
-            return;
-        }
-
-        countdownText.enabled = true;
-        countdownText.text =
-            "RECOVER  " + failureSystem.RecoveryTimer.ToString("F2") + "s";
-    }
 }
