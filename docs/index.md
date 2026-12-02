@@ -6,6 +6,8 @@ Help Kali outrun the camera in a 2D endless runner. Jump over hurdles,
 slide through tunnels, and wall-jump through procedurally generated
 obstacle courses. The camera speeds up as you go, so see how far you can get.
 
+[Play in browser](./play/)
+
 [Download for Windows](https://github.com/MarcosRamirez22/Barkour/releases/download/v0.1.0-showcase/Barkour.MVP.zip) ·
 [View source on GitHub](https://github.com/MarcosRamirez22/Barkour)
 
